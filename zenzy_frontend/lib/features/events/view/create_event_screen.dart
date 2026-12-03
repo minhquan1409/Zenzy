@@ -69,6 +69,19 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
 
   bool get _canSubmit => _titleController.text.trim().length >= 3;
 
+  // Future<void> _pickLocationOnMap() async {
+  //   final myLoc = context.read<MapViewModel>().currentCenter;
+  //   final picked = await MapLocationPicker.show(
+  //     context,
+  //     initialCenter: _coords,
+  //     myLocation: myLoc,
+  //     title: 'Pin Event Location',
+  //   );
+  //   if (picked != null && mounted) {
+  //     setState(() => _coords = picked);
+  //   }
+  // }
+
   Future<void> _pickLocationOnMap() async {
     final myLoc = context.read<MapViewModel>().currentCenter;
     final picked = await MapLocationPicker.show(
@@ -78,7 +91,12 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
       title: 'Pin Event Location',
     );
     if (picked != null && mounted) {
-      setState(() => _coords = picked);
+      setState(() {
+        _coords = picked.coords;
+        if (picked.placeName != null && picked.placeName!.isNotEmpty) {
+          _placeController.text = picked.placeName!;
+        }
+      });
     }
   }
 

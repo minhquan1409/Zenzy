@@ -1,7 +1,22 @@
+import 'dart:async';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:geocoding/geocoding.dart';
 import 'package:latlong2/latlong.dart';
 import '../theme/app_colors.dart';
+
+class PickedLocation {
+  final LatLng coords;
+  final String? placeName;
+  final String? fullAddress;
+
+  const PickedLocation({
+    required this.coords,
+    this.placeName,
+    this.fullAddress,
+  });
+}
 
 class MapLocationPicker extends StatefulWidget {
   final LatLng initialCenter;
@@ -15,13 +30,13 @@ class MapLocationPicker extends StatefulWidget {
     this.title = 'Choose location',
   });
 
-  static Future<LatLng?> show(
+  static Future<PickedLocation?> show(
     BuildContext context, {
     required LatLng initialCenter,
     LatLng? myLocation,
     String title = 'Choose location',
   }) {
-    return Navigator.of(context, rootNavigator: true).push<LatLng>(
+    return Navigator.of(context, rootNavigator: true).push<PickedLocation>(
       MaterialPageRoute(
         fullscreenDialog: true,
         builder: (_) => MapLocationPicker(
@@ -42,15 +57,166 @@ class _MapLocationPickerState extends State<MapLocationPicker> {
   late LatLng _picked;
   double _currentZoom = 16.5;
 
+  Timer? _debounce;
+  int _lookupSeq = 0;
+  bool _isResolving = false;
+  String? _placeName;
+  String? _fullAddress;
+
   @override
   void initState() {
     super.initState();
     _picked = widget.initialCenter;
+    _resolvePlace(_picked);
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  void _scheduleResolve(LatLng target, {bool immediate = false}) {
+    _debounce?.cancel();
+    if (immediate) {
+      _resolvePlace(target);
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 450), () {
+      _resolvePlace(target);
+    });
   }
 
   void _moveTo(LatLng target) {
     setState(() => _picked = target);
     _mapController.move(target, _currentZoom);
+    _scheduleResolve(target, immediate: true);
+  }
+
+  bool _looksLikePlusCode(String value) {
+    return RegExp(r'^[A-Z0-9]{4,8}\+[A-Z0-9]{2,4}$').hasMatch(value.trim());
+  }
+
+  Future<void> _resolvePlace(LatLng target) async {
+    final seq = ++_lookupSeq;
+    if (mounted) setState(() => _isResolving = true);
+
+    String? shortName;
+    String? addressLine;
+
+    // 1. Ưu tiên Geocoding native của iOS/Android
+    try {
+      final geocoding = Geocoding();
+      final placemarks = await geocoding.placemarkFromCoordinates(
+        target.latitude,
+        target.longitude,
+      );
+
+      if (placemarks.isNotEmpty) {
+        final p = placemarks.first;
+        final rawName = (p.name ?? '').trim();
+        final street = (p.street ?? '').trim();
+        final ward = (p.subLocality ?? '').trim();
+        final district = (p.subAdministrativeArea ?? '').trim();
+        final city = (p.administrativeArea ?? '').trim();
+
+        final primary = (rawName.isNotEmpty && !_looksLikePlusCode(rawName))
+            ? rawName
+            : street;
+
+        final shortParts = <String>[
+          if (primary.isNotEmpty) primary,
+          if (ward.isNotEmpty &&
+              !primary.toLowerCase().contains(ward.toLowerCase()))
+            ward,
+        ];
+        if (shortParts.isNotEmpty) {
+          shortName = shortParts.join(', ');
+        }
+
+        final fullParts = <String>[
+          if (street.isNotEmpty) street,
+          if (ward.isNotEmpty &&
+              !street.toLowerCase().contains(ward.toLowerCase()))
+            ward,
+          if (district.isNotEmpty) district,
+          if (city.isNotEmpty && city.toLowerCase() != district.toLowerCase())
+            city,
+        ];
+        if (fullParts.isNotEmpty) {
+          addressLine = fullParts.join(', ');
+        }
+      }
+    } catch (_) {}
+
+    // 2. Dự phòng qua OpenStreetMap Nominatim nếu thiết bị không trả về tên đường
+    if (shortName == null || shortName.isEmpty) {
+      try {
+        final res = await Dio().get(
+          'https://nominatim.openstreetmap.org/reverse',
+          queryParameters: {
+            'format': 'jsonv2',
+            'lat': target.latitude,
+            'lon': target.longitude,
+            'accept-language': 'vi',
+          },
+          options: Options(
+            headers: {'User-Agent': 'com.zenzy.app'},
+            receiveTimeout: const Duration(seconds: 5),
+          ),
+        );
+
+        final data = res.data;
+        final addr = data?['address'] as Map<String, dynamic>?;
+        if (addr != null) {
+          final poi = (data?['name'] ?? '').toString().trim();
+          final houseNo = (addr['house_number'] ?? '').toString().trim();
+          final road = (addr['road'] ?? '').toString().trim();
+          final ward =
+              (addr['suburb'] ?? addr['quarter'] ?? '').toString().trim();
+          final district =
+              (addr['city_district'] ?? addr['district'] ?? '')
+                  .toString()
+                  .trim();
+          final city =
+              (addr['city'] ?? addr['state'] ?? '').toString().trim();
+
+          final streetPart = [houseNo, road]
+              .where((s) => s.isNotEmpty)
+              .join(' ')
+              .trim();
+          final primary = poi.isNotEmpty ? poi : streetPart;
+
+          final shortParts = <String>[
+            if (primary.isNotEmpty) primary,
+            if (ward.isNotEmpty &&
+                !primary.toLowerCase().contains(ward.toLowerCase()))
+              ward,
+          ];
+          if (shortParts.isNotEmpty) {
+            shortName = shortParts.join(', ');
+          }
+
+          final fullParts = <String>[
+            if (streetPart.isNotEmpty) streetPart,
+            if (ward.isNotEmpty) ward,
+            if (district.isNotEmpty) district,
+            if (city.isNotEmpty && city.toLowerCase() != district.toLowerCase())
+              city,
+          ];
+          if (fullParts.isNotEmpty) {
+            addressLine = fullParts.join(', ');
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (!mounted || seq != _lookupSeq) return;
+    setState(() {
+      _placeName = shortName;
+      _fullAddress = addressLine ?? shortName;
+      _isResolving = false;
+    });
   }
 
   @override
@@ -88,6 +254,7 @@ class _MapLocationPickerState extends State<MapLocationPicker> {
                   _currentZoom = camera.zoom;
                   if (hasGesture) {
                     setState(() => _picked = camera.center);
+                    _scheduleResolve(camera.center);
                   }
                 },
               ),
@@ -198,7 +365,7 @@ class _MapLocationPickerState extends State<MapLocationPicker> {
             ),
           ),
 
-          // Bảng xác nhận tọa độ & nút định vị lại phía dưới
+          // Bảng xác nhận địa điểm & nút định vị lại phía dưới
           Positioned(
             left: 16,
             right: 16,
@@ -257,21 +424,42 @@ class _MapLocationPickerState extends State<MapLocationPicker> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(
-                                Icons.pin_drop_rounded,
-                                size: 20,
-                                color: AppColors.primary,
+                              const Padding(
+                                padding: EdgeInsets.only(top: 2),
+                                child: Icon(
+                                  Icons.pin_drop_rounded,
+                                  size: 20,
+                                  color: AppColors.primary,
+                                ),
                               ),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: 10),
                               Expanded(
-                                child: Text(
-                                  '${_picked.latitude.toStringAsFixed(5)}, ${_picked.longitude.toStringAsFixed(5)}',
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.textPrimary,
-                                  ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _isResolving
+                                          ? 'Finding street name...'
+                                          : (_placeName ?? 'Pinned location'),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${_picked.latitude.toStringAsFixed(5)}, ${_picked.longitude.toStringAsFixed(5)}',
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
@@ -280,8 +468,13 @@ class _MapLocationPickerState extends State<MapLocationPicker> {
                           SizedBox(
                             height: 48,
                             child: ElevatedButton(
-                              onPressed: () =>
-                                  Navigator.of(context).pop(_picked),
+                              onPressed: () => Navigator.of(context).pop(
+                                PickedLocation(
+                                  coords: _picked,
+                                  placeName: _placeName,
+                                  fullAddress: _fullAddress,
+                                ),
+                              ),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: AppColors.primary,
                                 foregroundColor: Colors.white,
