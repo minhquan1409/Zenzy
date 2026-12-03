@@ -1,4 +1,4 @@
-// TODO: my_shop_view_model.dart
+
 import 'package:flutter/foundation.dart';
 import '../model/shop_model.dart';
 import '../repository/shop_repository.dart';
