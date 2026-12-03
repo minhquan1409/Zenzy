@@ -11,7 +11,8 @@ class RouteNames {
   static const String notifications = '/notifications';
   static const String notificationSettings = '/notifications/settings';
 
-
+  static const String mapSearch = '/map/search';
+  static const String nearby = '/nearby';
   // Events & Live Pins
   static const String events = '/events';
   static const String createEvent = '/events/create';

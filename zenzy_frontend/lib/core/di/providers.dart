@@ -31,7 +31,7 @@ import '../../features/notifications/service/notification_api_service.dart';
 import '../../features/notifications/viewmodel/notifications_view_model.dart';
 
 
-
+import '../../features/map/viewmodel/search_view_model.dart';
 import '../../features/profile/repository/profile_repository.dart';
 import '../../features/profile/service/profile_api_service.dart';
 import '../../features/profile/viewmodel/profile_view_model.dart';
@@ -188,7 +188,10 @@ class AppProviders {
       Provider<NotificationRepository>.value(value: notificationRepository),
         ChangeNotifierProvider<NotificationsViewModel>(
           create: (_) => NotificationsViewModel(notificationRepository),
-  ),
+      ),
+      ChangeNotifierProvider<SearchViewModel>(
+        create: (_) => SearchViewModel(mapRepository, friendRepository),
+      ),
     ];
   }
 }

@@ -32,9 +32,10 @@ import '../../chat/view/chat_room_screen.dart';
 import '../../chat/model/conversation_model.dart';
 import '../../features/notifications/view/notifications_screen.dart';
 import '../../features/notifications/view/notification_settings_screen.dart';
+import '../../features/map/view/search_screen.dart';
+import '../../features/map/view/widgets/nearby_sheet.dart';
 
 import '../theme/app_colors.dart';
-
 import '../widgets/main_scaffold.dart';
 import 'route_names.dart';
 
@@ -85,7 +86,17 @@ class AppRouter {
           parentNavigatorKey: rootNavigatorKey,
           builder: (context, state) => const PrivacySettingsScreen(),
         ),
-
+        
+        GoRoute(
+          path: RouteNames.mapSearch,
+          parentNavigatorKey: rootNavigatorKey,
+          builder: (context, state) => const SearchScreen(),
+        ),
+        GoRoute(
+          path: RouteNames.nearby,
+          parentNavigatorKey: rootNavigatorKey,
+          builder: (context, state) => const NearbyScreen(),
+        ),
         // Events & Live Pins
         GoRoute(
           path: RouteNames.events,

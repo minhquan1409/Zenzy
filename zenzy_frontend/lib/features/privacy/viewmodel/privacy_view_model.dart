@@ -37,22 +37,42 @@ class PrivacyViewModel extends ChangeNotifier {
     }
   }
 
-  Future<bool> toggleGhostMode(bool enabled) async {
+  Future<bool> toggleGhostMode(bool enabled) {
     return _update(
       ghostMode: enabled,
       sharingEnabled: !enabled,
     );
   }
 
-  Future<bool> setAudience(String audience) async {
+  Future<bool> toggleSharingEnabled(bool enabled) {
+    return _update(
+      sharingEnabled: enabled,
+      ghostMode: !enabled,
+    );
+  }
+
+  Future<bool> setAudience(String audience) {
     return _update(audience: audience);
   }
 
-  Future<bool> togglePrecise(bool precise) async {
+  Future<bool> setShareDurationHours(int? hours) {
+    if (hours == null) {
+      return _update(clearShareUntil: true);
+    }
+    return _update(
+      shareUntil: DateTime.now().add(Duration(hours: hours)),
+    );
+  }
+
+  Future<bool> togglePrecise(bool precise) {
     return _update(precise: precise);
   }
 
-  Future<bool> updateHiddenFrom(List<String> userIds) async {
+  Future<bool> toggleDiscoverable(bool discoverable) {
+    return _update(discoverable: discoverable);
+  }
+
+  Future<bool> updateHiddenFrom(List<String> userIds) {
     return _update(hiddenFrom: userIds);
   }
 
@@ -60,6 +80,8 @@ class PrivacyViewModel extends ChangeNotifier {
     bool? ghostMode,
     bool? sharingEnabled,
     String? audience,
+    DateTime? shareUntil,
+    bool clearShareUntil = false,
     bool? precise,
     List<String>? hiddenFrom,
     bool? discoverable,
@@ -73,6 +95,8 @@ class PrivacyViewModel extends ChangeNotifier {
         ghostMode: ghostMode,
         sharingEnabled: sharingEnabled,
         audience: audience,
+        shareUntil: shareUntil,
+        clearShareUntil: clearShareUntil,
         precise: precise,
         hiddenFrom: hiddenFrom,
         discoverable: discoverable,
