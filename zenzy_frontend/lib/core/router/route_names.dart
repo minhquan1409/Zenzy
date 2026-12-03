@@ -9,6 +9,8 @@ class RouteNames {
   static const String profile = '/profile';
   static const String privacy = '/privacy';
   static const String notifications = '/notifications';
+  static const String notificationSettings = '/notifications/settings';
+
 
   // Events & Live Pins
   static const String events = '/events';

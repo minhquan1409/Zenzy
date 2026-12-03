@@ -26,6 +26,10 @@ import '../../features/feed/service/post_api_service.dart';
 import '../../features/feed/viewmodel/post_detail_view_model.dart';
 import '../../features/feed/viewmodel/create_post_view_model.dart';
 import '../../features/feed/viewmodel/feed_view_model.dart';
+import '../../features/notifications/repository/notification_repository.dart';
+import '../../features/notifications/service/notification_api_service.dart';
+import '../../features/notifications/viewmodel/notifications_view_model.dart';
+
 
 
 import '../../features/profile/repository/profile_repository.dart';
@@ -98,6 +102,8 @@ class AppProviders {
 
     final chatApiService = ChatApiService(apiClient);
     final chatRepository = ChatRepository(chatApiService);
+    final notificationApiService = NotificationApiService(apiClient);
+    final notificationRepository = NotificationRepository(notificationApiService);
 
     return [
       Provider<SecureStorageService>.value(value: secureStorage),
@@ -179,6 +185,10 @@ class AppProviders {
       ChangeNotifierProvider<ChatRoomViewModel>(
         create: (_) => ChatRoomViewModel(chatRepository),
       ),
+      Provider<NotificationRepository>.value(value: notificationRepository),
+        ChangeNotifierProvider<NotificationsViewModel>(
+          create: (_) => NotificationsViewModel(notificationRepository),
+  ),
     ];
   }
 }

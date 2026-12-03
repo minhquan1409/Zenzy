@@ -7,6 +7,8 @@ import '../../../core/theme/app_colors.dart';
 import '../../map/viewmodel/map_view_model.dart';
 import '../model/post_model.dart';
 import '../viewmodel/feed_view_model.dart';
+import '../../notifications/viewmodel/notifications_view_model.dart';
+import '../../report/view/report_sheet.dart';
 
 class FeedScreen extends StatefulWidget {
   const FeedScreen({super.key});
@@ -100,17 +102,20 @@ class _FeedScreenState extends State<FeedScreen> {
                   ),
                 ] else ...[
                   _SheetActionRow(
-                    icon: Icons.visibility_off_outlined,
+                    icon: Icons.report_gmailerrorred_rounded,
                     iconBg: const Color(0xFFFFF1F2),
                     iconColor: AppColors.primary,
                     label: 'Report post',
                     labelColor: AppColors.primary,
                     onTap: () {
                       Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Report submitted for review.'),
-                        ),
+                      ReportSheet.show(
+                        context,
+                        targetType: 'POST',
+                        targetId: post.id,
+                        targetName: post.text.trim().isNotEmpty
+                            ? post.text.trim()
+                            : 'Post by ${post.author.displayName}',
                       );
                     },
                   ),
@@ -222,35 +227,43 @@ class _FeedScreenState extends State<FeedScreen> {
           // Nút chuông thông báo kèm chấm đỏ
           Padding(
             padding: const EdgeInsets.only(right: 16),
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFF3F4F6),
-                    shape: BoxShape.circle,
+            child: Consumer<NotificationsViewModel>(
+              builder: (context, notifVm, _) {
+                return GestureDetector(
+                  onTap: () => context.push(RouteNames.notifications),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFF3F4F6),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.notifications_none_rounded,
+                          size: 21,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      if (notifVm.unreadCount > 0)
+                        Positioned(
+                          top: 3,
+                          right: 3,
+                          child: Container(
+                            width: 8,
+                            height: 8,
+                            decoration: const BoxDecoration(
+                              color: AppColors.primary,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                  child: const Icon(
-                    Icons.notifications_none_rounded,
-                    size: 21,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                Positioned(
-                  top: 3,
-                  right: 3,
-                  child: Container(
-                    width: 8,
-                    height: 8,
-                    decoration: const BoxDecoration(
-                      color: AppColors.primary,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
-              ],
+                );
+              },
             ),
           ),
         ],

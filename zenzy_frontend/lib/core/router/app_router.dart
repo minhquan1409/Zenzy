@@ -30,6 +30,8 @@ import '../../features/friends/view/friends_screen.dart';
 import '../../chat/view/conversations_screen.dart';
 import '../../chat/view/chat_room_screen.dart';
 import '../../chat/model/conversation_model.dart';
+import '../../features/notifications/view/notifications_screen.dart';
+import '../../features/notifications/view/notification_settings_screen.dart';
 
 import '../theme/app_colors.dart';
 
@@ -189,7 +191,7 @@ class AppRouter {
           builder: (context, state) => const BlocklistScreen(),
         ),
 
-        // Chat Room (full-screen, nằm ngoài ShellRoute)
+        // Chat Room 
         GoRoute(
           path: RouteNames.chatRoom,
           parentNavigatorKey: rootNavigatorKey,
@@ -200,6 +202,18 @@ class AppRouter {
                 : null;
             return ChatRoomScreen(conversationId: id, conversation: conv);
           },
+        ),
+
+        // Notifications
+        GoRoute(
+          path: RouteNames.notifications,
+          parentNavigatorKey: rootNavigatorKey,
+          builder: (context, state) => const NotificationsScreen(),
+        ),
+        GoRoute(
+          path: RouteNames.notificationSettings,
+          parentNavigatorKey: rootNavigatorKey,
+          builder: (context, state) => const NotificationSettingsScreen(),
         ),
 
         // Main 5-tab Shell (Map, Feed, [+], Chat, Profile)

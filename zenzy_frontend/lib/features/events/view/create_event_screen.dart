@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../map/viewmodel/map_view_model.dart';
 import '../viewmodel/create_event_view_model.dart';
+import '../../../core/widgets/map_location_picker.dart';
 
 class CreateEventScreen extends StatefulWidget {
   final bool initialIsLive;
@@ -68,55 +69,16 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
 
   bool get _canSubmit => _titleController.text.trim().length >= 3;
 
-  Future<void> _editCoordinatesDialog() async {
-    final latCtrl =
-        TextEditingController(text: _coords.latitude.toStringAsFixed(5));
-    final lngCtrl =
-        TextEditingController(text: _coords.longitude.toStringAsFixed(5));
-
-    final updated = await showDialog<LatLng>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Change Coordinates'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: latCtrl,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true, signed: true),
-              decoration: const InputDecoration(labelText: 'Latitude'),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: lngCtrl,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true, signed: true),
-              decoration: const InputDecoration(labelText: 'Longitude'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final lat = double.tryParse(latCtrl.text.trim());
-              final lng = double.tryParse(lngCtrl.text.trim());
-              if (lat != null && lng != null) {
-                Navigator.pop(ctx, LatLng(lat, lng));
-              }
-            },
-            child: const Text('Apply'),
-          ),
-        ],
-      ),
+  Future<void> _pickLocationOnMap() async {
+    final myLoc = context.read<MapViewModel>().currentCenter;
+    final picked = await MapLocationPicker.show(
+      context,
+      initialCenter: _coords,
+      myLocation: myLoc,
+      title: 'Pin Event Location',
     );
-
-    if (updated != null && mounted) {
-      setState(() => _coords = updated);
+    if (picked != null && mounted) {
+      setState(() => _coords = picked);
     }
   }
 
@@ -328,34 +290,36 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
 
             // 5. Location (Coordinates + Change + Place name)
             const _FieldLabel('Location'),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: _borderColor),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.location_on_outlined,
-                    color: AppColors.primary,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      '${_coords.latitude.toStringAsFixed(5)}, ${_coords.longitude.toStringAsFixed(5)}',
-                      style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textPrimary,
+            InkWell(
+              onTap: _pickLocationOnMap,
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: _borderColor),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.location_on_outlined,
+                      color: AppColors.primary,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '${_coords.latitude.toStringAsFixed(5)}, ${_coords.longitude.toStringAsFixed(5)}',
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
                     ),
-                  ),
-                  GestureDetector(
-                    onTap: _editCoordinatesDialog,
-                    child: const Text(
+                    const Text(
                       'Change',
                       style: TextStyle(
                         fontSize: 13.5,
@@ -363,8 +327,8 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
                         color: AppColors.primary,
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 10),
